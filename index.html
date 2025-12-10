@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Shift Rota - Manager View</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🗓️ Shift Rota - Manager</h1>
+            <a href="team.html" class="nav-link">Switch to Team View →</a>
+        </header>
+
+        <div class="card">
+            <h2>Create New Shift</h2>
+            <form id="shiftForm">
+                <div class="form-group">
+                    <label for="date">Date:</label>
+                    <input type="date" id="date" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="startTime">Start Time:</label>
+                    <input type="time" id="startTime" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="endTime">End Time:</label>
+                    <input type="time" id="endTime" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="role">Role/Position:</label>
+                    <input type="text" id="role" placeholder="e.g., Cashier, Server, Kitchen" required>
+                </div>
+
+                <button type="submit" class="btn btn-primary">Create Shift</button>
+            </form>
+        </div>
+
+        <div class="card">
+            <h2>All Shifts</h2>
+            <div id="shiftsContainer">
+                <p class="loading">Loading shifts...</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Firebase SDKs -->
+    <script type="module">
+
+        /* -------------------- 🔥 UPDATED FIREBASE CONFIG -------------------- */
+
+        import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js';
+        import { 
+            getFirestore, 
+            collection, 
+            addDoc, 
+            onSnapshot, 
+            deleteDoc, 
+            doc, 
+            orderBy, 
+            query, 
+            Timestamp 
+        } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js';
+
+        // ✅ Your Firebase configuration
+        const firebaseConfig = {
+            apiKey: "AIzaSyCZPV52obaRmHsYwsUn0GAWMMyEsMvWY4k",
+            authDomain: "shift-rota-lite-2669d.firebaseapp.com",
+            projectId: "shift-rota-lite-2669d",
+            storageBucket: "shift-rota-lite-2669d.firebasestorage.app",
+            messagingSenderId: "961826702196",
+            appId: "1:961826702196:web:5265939a77799f2dfaa221"
+        };
+
+        // Initialize Firebase
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+
+        /* -------------------- SHIFT CREATION -------------------- */
+
+        document.getElementById('shiftForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const date = document.getElementById('date').value;
+            const startTime = document.getElementById('startTime').value;
+            const endTime = document.getElementById('endTime').value;
+            const role = document.getElementById('role').value;
+
+            try {
+                await addDoc(collection(db, 'shifts'), {
+                    date: date,
+                    startTime: startTime,
+                    endTime: endTime,
+                    role: role,
+                    claimedBy: null,
+                    createdAt: Timestamp.now()
+                });
+
+                document.getElementById('shiftForm').reset();
+                alert('✅ Shift created successfully!');
+
+            } catch (error) {
+                console.error('Error adding shift:', error);
+                alert('❌ Error creating shift.');
+            }
+        });
+
+        /* -------------------- REAL-TIME SHIFT LISTENER -------------------- */
+
+        const shiftsContainer = document.getElementById('shiftsContainer');
+        const q = query(collection(db, 'shifts'), orderBy('date'), orderBy('startTime'));
+
+        onSnapshot(q, (snapshot) => {
+            if (snapshot.empty) {
+                shiftsContainer.innerHTML = '<p class="empty">No shifts created yet.</p>';
+                return;
+            }
+
+            shiftsContainer.innerHTML = '';
+
+            snapshot.forEach((docSnap) => {
+                const shift = docSnap.data();
+                const shiftId = docSnap.id;
+
+                const shiftCard = document.createElement('div');
+                shiftCard.className = 'shift-card';
+
+                const status = shift.claimedBy
+                    ? `<span class="status claimed">Claimed by ${shift.claimedBy}</span>`
+                    : `<span class="status available">Available</span>`;
+
+                shiftCard.innerHTML = `
+                    <div class="shift-header">
+                        <strong>${shift.role}</strong>
+                        ${status}
+                    </div>
+                    <div class="shift-details">
+                        📅 ${formatDate(shift.date)} | ⏰ ${shift.startTime} - ${shift.endTime}
+                    </div>
+                    <button class="btn btn-danger btn-sm" onclick="deleteShift('${shiftId}')">Delete</button>
+                `;
+
+                shiftsContainer.appendChild(shiftCard);
+            });
+        });
+
+        /* -------------------- DELETE SHIFT -------------------- */
+
+        window.deleteShift = async (shiftId) => {
+            if (!confirm('Delete this shift?')) return;
+
+            try {
+                await deleteDoc(doc(db, 'shifts', shiftId));
+                alert('✅ Shift deleted!');
+            } catch (error) {
+                console.error('Error deleting shift:', error);
+                alert('❌ Error deleting shift.');
+            }
+        };
+
+        /* -------------------- DATE FORMATTER -------------------- */
+
+        function formatDate(dateStr) {
+            const date = new Date(dateStr + 'T00:00:00');
+            return date.toLocaleDateString('en-GB', {
+                weekday: 'short',
+                day: 'numeric',
+                month: 'short'
+            });
+        }
+
+    </script>
+</body>
+</html>
